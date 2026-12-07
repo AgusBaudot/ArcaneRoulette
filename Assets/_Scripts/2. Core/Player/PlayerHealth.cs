@@ -62,6 +62,8 @@ namespace Core
             
             if (CurrentHp <= 0f)
                 Die();
+            else
+                EventBus.Publish(new PlayerDamagedEvent());
 
             return true;
         }
@@ -100,7 +102,7 @@ namespace Core
             });
             
             OnDeath?.Invoke();
-            EventBus.Publish (new PlayerDiedEvent());
+            EventBus.Publish(new PlayerDiedEvent());
         }
     }
 }

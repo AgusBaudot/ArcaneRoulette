@@ -18,6 +18,7 @@ namespace Core
         private static readonly int Death = Animator.StringToHash("t_Death");
         private static readonly int DashLeftHash = Animator.StringToHash("t_DashLeft");
         private static readonly int DashRightHash = Animator.StringToHash("t_DashRight");
+        private static readonly int HitHash = Animator.StringToHash("t_Hit");
 
         private Vector2 _currentAnimDir = Vector2.down; 
         private Vector2 _lastRawInput = Vector2.zero;
@@ -39,6 +40,7 @@ namespace Core
             EventBus.Subscribe<PlayerRevivedEvent>(OnPlayerRevived);
             EventBus.Subscribe<PlayerDashedEvent>(OnPlayerDashed);
             EventBus.Subscribe<PlayerFiredEvent>(OnPlayerFired);
+            EventBus.Subscribe<PlayerDamagedEvent>(OnPlayerDamaged);
         }
 
         private void OnDisable()
@@ -48,6 +50,7 @@ namespace Core
             EventBus.Unsubscribe<PlayerRevivedEvent>(OnPlayerRevived);
             EventBus.Unsubscribe<PlayerDashedEvent>(OnPlayerDashed);
             EventBus.Unsubscribe<PlayerFiredEvent>(OnPlayerFired);
+            EventBus.Unsubscribe<PlayerDamagedEvent>(OnPlayerDamaged);
         }
 
         public void Tick(float dt)
@@ -108,6 +111,11 @@ namespace Core
             float dirX = Mathf.Abs(evt.Direction.x) > 0.01f ? evt.Direction.x : _currentAnimDir.x;
             if (dirX < 0f) _animator.SetTrigger(DashLeftHash);
             else _animator.SetTrigger(DashRightHash);
+        }
+
+        private void OnPlayerDamaged(PlayerDamagedEvent _)
+        {
+            _animator.SetTrigger(HitHash);
         }
 
         private void OnPlayerDeath(PlayerDiedEvent _)
