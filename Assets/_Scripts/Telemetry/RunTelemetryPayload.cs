@@ -49,10 +49,19 @@ namespace ArcaneRoulette.Telemetry
 
         #endregion
 
-        #region MyRegion
+        #region Spells & Loadout
 
         public List<LoadoutSnapshotEntry> loadoutSnapshots = new();
         public List<SpellUpdateEntry> spellUpdates = new();
+
+        #endregion
+
+        #region Enemies
+
+        public List<EnemyTypeStatsEntry> enemyStats = new();
+        public int healerHealTicks;
+        public float healerAttemptedHeal;
+        public float healerActualHeal;
 
         #endregion
         
@@ -105,6 +114,15 @@ namespace ArcaneRoulette.Telemetry
         {
             public int floor;
             public List<Foundation.SpellSlotSnapshot> slots = new();
+        }
+
+        [Serializable]
+        public sealed class EnemyTypeStatsEntry
+        {
+            public string enemyType;
+            public int spawned;
+            public int killed;
+            public float totalTimeToKillSeconds;
         }
 
         #endregion

@@ -141,6 +141,8 @@ namespace World
                 _rb.angularVelocity = Vector3.zero;
             }
             IsBeingHealed = false;
+            
+            EventBus.Publish(new EnemyActivatedEvent(gameObject.GetInstanceID(), Type.ToString()));
         }
 
         public void BindToNavMesh()
@@ -181,6 +183,7 @@ namespace World
         public void DeathEvent()
         {
             OnDeathEvent?.Invoke(this);
+            EventBus.Publish(new EnemyDeathEvent(gameObject.GetInstanceID(), Type.ToString()));
 
             if (TryGetComponent<DoTComponent>(out var dot))
             {

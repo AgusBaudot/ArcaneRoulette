@@ -359,7 +359,18 @@ namespace World
                 _healTimer -= 2f;
                 float healAmount = EffectiveAttackDamage / 3f;
                 for (int i = 0; i < _lockedTargets.Count; i++)
-                    _lockedTargets[i].Heal(healAmount);
+                {
+                    var target = _lockedTargets[i];
+                    float hpBefore = target.CurrentHp;
+                    target.Heal(healAmount);
+                    float hpRestored = Mathf.Max(0f, target.CurrentHp - hpBefore);
+
+                    EventBus.Publish(new HealerHealTickEvent(
+                        gameObject.GetInstanceID(),
+                        target.gameObject.GetInstanceID(),
+                        healAmount,
+                        hpRestored));
+                }
             }
         }
 

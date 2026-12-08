@@ -18,6 +18,7 @@ namespace ArcaneRoulette.Telemetry
         private readonly TelemetryConfigSO _config;
         private readonly ITelemetryContext _ctx;
         private readonly TelemetryUploader _uploader;
+        private readonly Dictionary<int, float> _enemySpawnTimes = new();
 
         private RunTelemetryPayload _run;
         private float _runStartTime;
@@ -47,6 +48,9 @@ namespace ArcaneRoulette.Telemetry
             EventBus.Subscribe<CurrencyChangedEvent>(OnCurrencyChanged);
             EventBus.Subscribe<PassiveRoomClearEvent>(OnPassiveRoomClear);
             EventBus.Subscribe<SpellUpdatedEvent>(OnSpellUpdated);
+            EventBus.Subscribe<EnemyActivatedEvent>(OnEnemyActivated);
+            EventBus.Subscribe<EnemyDeathEvent>(OnEnemyDeath);
+            EventBus.Subscribe<HealerHealTickEvent>(OnHealerHealTick);
 
             // Catch runs that already initialized before TelemetrySystem was constructed
             if (GameStateManager.RunState != null)
@@ -79,6 +83,7 @@ namespace ArcaneRoulette.Telemetry
             _activeRoom = null;
             _lastKnownRunes = null;
             _runStartTime = Time.time;
+            _enemySpawnTimes.Clear();
         }
 
         void OnFloorCleared(FloorClearedEvent e)
@@ -110,6 +115,7 @@ namespace ArcaneRoulette.Telemetry
             var finished = _run;
             _run = null;
             _activeRoom = null;
+            _enemySpawnTimes.Clear();
             _uploader.Enqueue(finished);
         }
 
@@ -128,6 +134,9 @@ namespace ArcaneRoulette.Telemetry
             EventBus.Unsubscribe<CurrencyChangedEvent>(OnCurrencyChanged);
             EventBus.Unsubscribe<PassiveRoomClearEvent>(OnPassiveRoomClear);
             EventBus.Unsubscribe<SpellUpdatedEvent>(OnSpellUpdated);
+            EventBus.Unsubscribe<EnemyActivatedEvent>(OnEnemyActivated);
+            EventBus.Unsubscribe<EnemyDeathEvent>(OnEnemyDeath);
+            EventBus.Unsubscribe<HealerHealTickEvent>(OnHealerHealTick);
         }
 
         #endregion
@@ -296,6 +305,51 @@ namespace ArcaneRoulette.Telemetry
                 });
             }
             return list;
+        }
+        
+        private void OnEnemyActivated(EnemyActivatedEvent e)
+        {
+            if (_run == null) return;
+
+            _enemySpawnTimes[e.EnemyId] = Time.time;
+            GetOrCreateEnemyStats(e.EnemyType).spawned++;
+        }
+
+        private void OnEnemyDeath(EnemyDeathEvent e)
+        {
+            if (_run == null) return;
+
+            _run.enemiesKilled++;
+            var stats = GetOrCreateEnemyStats(e.EnemyType);
+            stats.killed++;
+
+            if (_enemySpawnTimes.TryGetValue(e.EnemyId, out float spawnTime))
+            {
+                stats.totalTimeToKillSeconds += Time.time - spawnTime;
+                _enemySpawnTimes.Remove(e.EnemyId);
+            }
+        }
+
+        private void OnHealerHealTick(HealerHealTickEvent e)
+        {
+            if (_run == null) return;
+
+            _run.healerHealTicks++;
+            _run.healerAttemptedHeal += e.AttemptedHeal;
+            _run.healerActualHeal += e.ActualHeal;
+        }
+
+        private RunTelemetryPayload.EnemyTypeStatsEntry GetOrCreateEnemyStats(string enemyType)
+        {
+            for (int i = 0; i < _run.enemyStats.Count; i++)
+            {
+                if (_run.enemyStats[i].enemyType == enemyType)
+                    return _run.enemyStats[i];
+            }
+
+            var entry = new RunTelemetryPayload.EnemyTypeStatsEntry { enemyType = enemyType };
+            _run.enemyStats.Add(entry);
+            return entry;
         }
 
         #endregion
