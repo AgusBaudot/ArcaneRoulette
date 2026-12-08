@@ -15,7 +15,8 @@ namespace Core
             IDamageable target,
             GameObject targetObject,
             int baseDamage,
-            ElementType attackerElement)
+            ElementType attackerElement,
+            bool isHazard = false)
         {
             if (Cheats.GodMode && target is MonoBehaviour mono && mono.GetComponentInParent<PlayerController>() != null)
             {
@@ -45,6 +46,7 @@ namespace Core
             
             EventBus.Publish(new DamageDealtEvent(
                 targetIsPlayer: target is PlayerHurtBox,
+                isHazard: isHazard,
                 baseDamage: baseDamage,
                 finalDamage: clampedDamage,
                 attackerElement: attackerElement,

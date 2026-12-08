@@ -109,7 +109,7 @@ namespace World
                     hitPlayer = true;
                 }
 
-                batch.Deal(damageable, go, _damage, ElementType.Neutral);
+                batch.Deal(damageable, go, _damage, ElementType.Neutral, isHazard: true);
             }
 
             batch.Commit(hitPlayer ? Helpers.Combat.PlayerDamage : Helpers.Combat.BigDMG);

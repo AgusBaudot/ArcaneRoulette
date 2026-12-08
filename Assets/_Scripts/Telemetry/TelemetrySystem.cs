@@ -141,6 +141,9 @@ namespace ArcaneRoulette.Telemetry
                 return;
             }
 
+            if (e.IsHazard)
+                return;
+
             _run.damageDealt += e.FinalDamage;
             _run.hitsDealt++;
 

@@ -20,9 +20,10 @@ namespace Core
             IDamageable target,
             GameObject targetObject,
             int baseDamage,
-            ElementType attackerElement)
+            ElementType attackerElement,
+            bool isHazard = false)
         {
-            DamageResult result = DamageSystem.Deal(target, targetObject, baseDamage, attackerElement);
+            DamageResult result = DamageSystem.Deal(target, targetObject, baseDamage, attackerElement, isHazard);
 
             if (result.DidDamage)
             {
