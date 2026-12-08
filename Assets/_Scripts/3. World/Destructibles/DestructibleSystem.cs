@@ -46,6 +46,7 @@ namespace World
             if (State == DestructibleState.Destroyed) return;
 
             State = DestructibleState.Destroyed;
+            EventBus.Publish(new DestructibleDestroyedEvent());
 
             if (_hitboxCollider != null) _hitboxCollider.enabled = false;
             if (_hardCollider != null) _hardCollider.enabled = false;

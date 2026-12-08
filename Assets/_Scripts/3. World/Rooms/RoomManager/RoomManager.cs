@@ -80,6 +80,7 @@ namespace World
                         }
                         _entityController.RoomIsClear -= RoomClearedEvent;
                         _entityController.RoomIsClear += RoomClearedEvent;
+                        EventBus.Publish(new RoomStartedEvent(_index, _roomType.ToString(), GetComponentsInChildren<IDestructible>(false).Length));
                         _entityController.PlayEntityController();
                         break;
 

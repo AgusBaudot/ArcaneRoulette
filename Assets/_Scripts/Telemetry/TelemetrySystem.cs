@@ -14,12 +14,14 @@ namespace ArcaneRoulette.Telemetry
 
     public sealed class TelemetrySystem : IDisposable
     {
-        readonly TelemetryConfigSO _config;
-        readonly ITelemetryContext _ctx;
-        readonly TelemetryUploader _uploader;
+        private readonly TelemetryConfigSO _config;
+        private readonly ITelemetryContext _ctx;
+        private readonly TelemetryUploader _uploader;
 
-        RunTelemetryPayload _run;
-        float _runStartTime;
+        private RunTelemetryPayload _run;
+        private float _runStartTime;
+        private RunTelemetryPayload.RoomClearEntry _activeRoom;
+        private float _roomStartTime;
 
         #region Lifecycle
 
@@ -37,6 +39,10 @@ namespace ArcaneRoulette.Telemetry
 
             //Gameplay Events
             EventBus.Subscribe<DamageDealtEvent>(OnDamageDealt);
+            EventBus.Subscribe<RoomStartedEvent>(OnRoomStarted);
+            EventBus.Subscribe<RoomClearEvent>(OnRoomClear);
+            EventBus.Subscribe<DestructibleDestroyedEvent>(OnDestructibleDestroyed);
+            EventBus.Subscribe<CurrencyChangedEvent>(OnCurrencyChanged);
 
             // Catch runs that already initialized before TelemetrySystem was constructed
             if (GameStateManager.RunState != null)
@@ -64,6 +70,7 @@ namespace ArcaneRoulette.Telemetry
                 floorReached = runState != null && runState.CurrentFloor > 0 ? runState.CurrentFloor : 1,
                 outcome = "abandoned"
             };
+            _activeRoom = null;
             _runStartTime = Time.time;
         }
 
@@ -90,6 +97,8 @@ namespace ArcaneRoulette.Telemetry
             _run.endedAtUtc = DateTime.UtcNow.ToString("o");
             _run.metaprogressionLevel = _ctx.MetaLevel;
 
+            _activeRoom = null;
+
             var finished = _run;
             _run = null;
             _uploader.Enqueue(finished);
@@ -104,6 +113,10 @@ namespace ArcaneRoulette.Telemetry
             EventBus.Unsubscribe<RunWonEvent>(OnRunWon);
             
             EventBus.Unsubscribe<DamageDealtEvent>(OnDamageDealt);
+            EventBus.Unsubscribe<RoomStartedEvent>(OnRoomStarted);
+            EventBus.Unsubscribe<RoomClearEvent>(OnRoomClear);
+            EventBus.Unsubscribe<DestructibleDestroyedEvent>(OnDestructibleDestroyed);
+            EventBus.Unsubscribe<CurrencyChangedEvent>(OnCurrencyChanged);
         }
 
         #endregion
@@ -119,6 +132,12 @@ namespace ArcaneRoulette.Telemetry
             {
                 _run.damageTaken += e.FinalDamage;
                 _run.hitsTaken++;
+
+                if (_activeRoom != null)
+                {
+                    _activeRoom.damageTaken += e.FinalDamage;
+                }
+                
                 return;
             }
 
@@ -146,6 +165,58 @@ namespace ArcaneRoulette.Telemetry
                 hits = 1,
                 totalDamage = e.FinalDamage
             });
+        }
+
+        private void OnRoomStarted(RoomStartedEvent e)
+        {
+            if (_run == null)
+                return;
+
+            _activeRoom = new RunTelemetryPayload.RoomClearEntry
+            {
+                floor = _run.floorReached,
+                roomIndex = e.RoomIndex,
+                roomType = e.RoomType,
+                destructiblesTotal = e.DestructiblesTotal
+            };
+            _roomStartTime = Time.time;
+        }
+
+        private void OnRoomClear(RoomClearEvent e)
+        {
+            if (_run == null || _activeRoom == null)
+                return;
+            
+            _activeRoom.durationSeconds = Time.time - _roomStartTime;
+            _run.roomsCleared.Add(_activeRoom);
+            _activeRoom = null;
+        }
+
+        private void OnDestructibleDestroyed(DestructibleDestroyedEvent e)
+        {
+            if (_run == null)
+                return;
+
+            _run.destructiblesDestroyed++;
+            if (_activeRoom != null)
+            {
+                _activeRoom.destructiblesDestroyed++;
+            }
+        }
+
+        private void OnCurrencyChanged(CurrencyChangedEvent e)
+        {
+            if (_run == null)
+                return;
+
+            if (e.Delta > 0)
+            {
+                _run.currencyEarned += e.Delta;
+            }
+            else if (e.Delta < 0)
+            {
+                _run.currencySpent += -e.Delta;
+            }
         }
 
         #endregion

@@ -20,12 +20,16 @@ namespace ArcaneRoulette.Telemetry
         public string gameVersion;
         public int metaprogressionLevel;
 
-        // --- Run summary ---
+        #region Run summary
+
         public string endedAtUtc;       // ISO 8601
         public float durationSeconds;
         public int floorReached;
 
-        // --- Accumulated by TelemetrySystem (extend freely) ---
+        #endregion
+
+        #region Combat
+
         public int enemiesKilled;
         public int damageTaken;
         public int hitsTaken;
@@ -33,6 +37,21 @@ namespace ArcaneRoulette.Telemetry
         public int damageDealt;
         public List<string> runesCollected = new List<string>();
         public List<ElementalCombatEntry> elementalBreakdown = new();
+
+        #endregion
+        
+        #region Economy & Pacing
+
+        public int currencyEarned;
+        public int currencySpent;
+        public int destructiblesDestroyed;
+        public List<RoomClearEntry> roomsCleared = new();
+
+        #endregion
+        
+        public string outcome = "abandoned";
+
+        #region Data Structures
 
         [Serializable]
         public sealed class ElementalCombatEntry
@@ -42,7 +61,20 @@ namespace ArcaneRoulette.Telemetry
             public int hits;
             public int totalDamage;
         }
-        
-        public string outcome = "abandoned";
+
+        [Serializable]
+        public sealed class RoomClearEntry
+        {
+            public int floor;
+            public int roomIndex;
+            public string roomType;
+            public float durationSeconds;
+            public int damageTaken;
+            public int destructiblesDestroyed;
+            public int destructiblesTotal;
+
+        }
+
+        #endregion
     }
 }

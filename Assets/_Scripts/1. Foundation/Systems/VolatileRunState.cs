@@ -107,6 +107,7 @@ namespace Foundation
         {
             Currency += amount;
             OnCurrencyChanged?.Invoke(Currency);
+            EventBus.Publish(new CurrencyChangedEvent(amount, Currency));
         }
 
         public bool TrySpend(int amount)
@@ -116,6 +117,7 @@ namespace Foundation
 
             Currency -= amount;
             OnCurrencyChanged?.Invoke(Currency);
+            EventBus.Publish(new CurrencyChangedEvent(-amount, Currency));
             return true;
         }
 
