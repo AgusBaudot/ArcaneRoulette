@@ -21,6 +21,8 @@ namespace ArcaneRoulette.Telemetry
         RunTelemetryPayload _run;
         float _runStartTime;
 
+        #region Lifecycle
+
         public TelemetrySystem(TelemetryConfigSO config, ITelemetryContext ctx)
         {
             _config = config;
@@ -33,7 +35,8 @@ namespace ArcaneRoulette.Telemetry
             EventBus.Subscribe<PlayerDiedEvent>(OnPlayerDied);
             EventBus.Subscribe<RunWonEvent>(OnRunWon);
 
-            // ---- ADD YOUR GAMEPLAY EVENTS HERE (use named methods so Dispose can unsubscribe) ----
+            //Gameplay Events
+            EventBus.Subscribe<DamageDealtEvent>(OnDamageDealt);
 
             // Catch runs that already initialized before TelemetrySystem was constructed
             if (GameStateManager.RunState != null)
@@ -99,6 +102,52 @@ namespace ArcaneRoulette.Telemetry
             EventBus.Unsubscribe<FloorClearedEvent>(OnFloorCleared);
             EventBus.Unsubscribe<PlayerDiedEvent>(OnPlayerDied);
             EventBus.Unsubscribe<RunWonEvent>(OnRunWon);
+            
+            EventBus.Unsubscribe<DamageDealtEvent>(OnDamageDealt);
         }
+
+        #endregion
+
+        #region Gameplay events
+
+        private void OnDamageDealt(DamageDealtEvent e)
+        {
+            if (_run == null)
+                return;
+
+            if (e.TargetIsPlayer)
+            {
+                _run.damageTaken += e.FinalDamage;
+                _run.hitsTaken++;
+                return;
+            }
+
+            _run.damageDealt += e.FinalDamage;
+            _run.hitsDealt++;
+
+            string elem = e.AttackerElement.ToString();
+            string eff = e.Effectiveness.ToString();
+
+            for (int i = 0; i < _run.elementalBreakdown.Count; i++)
+            {
+                var entry = _run.elementalBreakdown[i];
+                if (entry.element == elem && entry.effectiveness == eff)
+                {
+                    entry.hits++;
+                    entry.totalDamage += e.FinalDamage;
+                    return;
+                }
+            }
+            
+            _run.elementalBreakdown.Add(new RunTelemetryPayload.ElementalCombatEntry
+            {
+                element = elem,
+                effectiveness = eff,
+                hits = 1,
+                totalDamage = e.FinalDamage
+            });
+        }
+
+        #endregion
     }
 }

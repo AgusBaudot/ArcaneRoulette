@@ -43,6 +43,13 @@ namespace Core
             if (!target.TakeDamage(clampedDamage, attackerElement))
                 return DamageResult.None;
             
+            EventBus.Publish(new DamageDealtEvent(
+                targetIsPlayer: target is PlayerHurtBox,
+                baseDamage: baseDamage,
+                finalDamage: clampedDamage,
+                attackerElement: attackerElement,
+                effectiveness: effectiveness));
+            
             return new DamageResult(true, clampedDamage, effectiveness);
         }
         

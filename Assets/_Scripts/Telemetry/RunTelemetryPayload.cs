@@ -28,9 +28,21 @@ namespace ArcaneRoulette.Telemetry
         // --- Accumulated by TelemetrySystem (extend freely) ---
         public int enemiesKilled;
         public int damageTaken;
+        public int hitsTaken;
+        public int hitsDealt;
         public int damageDealt;
         public List<string> runesCollected = new List<string>();
+        public List<ElementalCombatEntry> elementalBreakdown = new();
 
+        [Serializable]
+        public sealed class ElementalCombatEntry
+        {
+            public string element;
+            public string effectiveness;
+            public int hits;
+            public int totalDamage;
+        }
+        
         public string outcome = "abandoned";
     }
 }
