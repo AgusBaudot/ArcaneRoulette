@@ -9,6 +9,7 @@ public class Bootstrapper : MonoBehaviour
     private void Awake()
     {
         InitializeGameManager();
+        InitializeTelemetry();
         InitializeUpdateManager();
         InitializeProjFactory();
     }
@@ -26,6 +27,15 @@ public class Bootstrapper : MonoBehaviour
         
         var managerGo = new GameObject("GameStateManager");
         managerGo.AddComponent<GameStateManager>();
+    }
+
+    private static void InitializeTelemetry()
+    {
+        if (FindObjectOfType<TelemetryHost>() != null)
+            return;
+        
+        var telemetryGo = new GameObject("TelemetryHost");
+        telemetryGo.AddComponent<TelemetryHost>();
     }
 
     private void InitializeUpdateManager()
