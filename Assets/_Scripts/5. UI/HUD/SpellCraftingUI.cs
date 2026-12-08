@@ -68,6 +68,7 @@ namespace UI
         private RectTransform _pendingRuneRect;
         private float _comboShakeIntensity = 0f;
         private float _lastHitTime = 0f;
+        private bool _modifiedThisSession;
 
         // ── Unity ────────────────────────────────────────────────────────────
 
@@ -135,10 +136,18 @@ namespace UI
             RefreshAll();
             RefreshTabVisuals();
             EventSystem.current.SetSelectedGameObject(null);
+            
+            _modifiedThisSession = false;
         }
 
         public override void Hide()
         {
+            if (_modifiedThisSession && GameStateManager.RunState != null)
+            {
+                PublishSpellUpdated();
+                _modifiedThisSession = false;
+            }
+            
             EventBus.Publish(new SpellCraftingClosedEvent());
             base.Hide();
 
@@ -277,6 +286,8 @@ namespace UI
                 {
                     _slotPanels[_centerIndex].TryApply(_spellCrafter);
 
+                    _modifiedThisSession = true;
+
                     RectTransform targetRect = _slotPanels[_centerIndex].GetTileRect(slotType, modIndex);
 
                     AnimateRuneFlight(rune, clickedRect, targetRect);
@@ -309,6 +320,8 @@ namespace UI
                 if (assigned)
                 {
                     panel.TryApply(_spellCrafter);
+                    
+                    _modifiedThisSession = true;
 
                     RectTransform targetRect = panel.GetTileRect(slotType, modIndex);
                     AnimateRuneFlight(_pendingRune, _pendingRuneRect, targetRect);
@@ -345,6 +358,8 @@ namespace UI
                 if (clearedRune != null)
                 {
                     panel.TryApply(_spellCrafter);
+                    
+                    _modifiedThisSession = true;
 
                     if (!RuneMatchesCurrentFilter(clearedRune))
                     {
@@ -627,6 +642,33 @@ namespace UI
 
                 EventBus.Publish(new AudioPlayRequest { Event = Helpers.UIAudio.RuneUnequip });
             });
+        }
+        
+        private void PublishSpellUpdated()
+        {
+            var runState = GameStateManager.RunState;
+            var snapshots = new List<SpellSlotSnapshot>(_slotPanels.Length);
+
+            foreach (var panel in _slotPanels)
+            {
+                var snap = new SpellSlotSnapshot { slotIndex = (int)panel.TargetSlot };
+                if (runState.GetSlot(panel.TargetSlot) is SpellInstance instance)
+                {
+                    var recipe = instance.Recipe;
+                    if (recipe.Ability != null) snap.abilityRuneId = recipe.Ability.ID;
+                    if (recipe.HasElement) snap.elementRuneId = recipe.Element.ID;
+
+                    foreach (var cast in recipe.CastRunes())
+                        if (cast != null) snap.castRuneIds.Add(cast.ID);
+
+                    foreach (var onHit in recipe.OnHitRunes())
+                        if (onHit != null) snap.onHitRuneIds.Add(onHit.ID);
+                }
+
+                snapshots.Add(snap);
+            }
+
+            EventBus.Publish(new SpellUpdatedEvent(runState.CurrentFloor, snapshots));
         }
     }
 }

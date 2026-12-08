@@ -48,6 +48,13 @@ namespace ArcaneRoulette.Telemetry
         public List<RoomClearEntry> roomsCleared = new();
 
         #endregion
+
+        #region MyRegion
+
+        public List<LoadoutSnapshotEntry> loadoutSnapshots = new();
+        public List<SpellUpdateEntry> spellUpdates = new();
+
+        #endregion
         
         public string outcome = "abandoned";
 
@@ -73,6 +80,31 @@ namespace ArcaneRoulette.Telemetry
             public int destructiblesDestroyed;
             public int destructiblesTotal;
 
+        }
+
+        [Serializable]
+        public sealed class RuneCountEntry
+        {
+            public int runeId;
+            public string runeName;
+            public int owned;
+            public int allocated;
+            public int available;
+        }
+
+        [Serializable]
+        public sealed class LoadoutSnapshotEntry
+        {
+            public string trigger;
+            public int floor;
+            public List<RuneCountEntry> runes = new();
+        }
+
+        [Serializable]
+        public sealed class SpellUpdateEntry
+        {
+            public int floor;
+            public List<Foundation.SpellSlotSnapshot> slots = new();
         }
 
         #endregion

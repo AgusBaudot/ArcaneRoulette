@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Foundation;
 
@@ -22,6 +23,7 @@ namespace ArcaneRoulette.Telemetry
         private float _runStartTime;
         private RunTelemetryPayload.RoomClearEntry _activeRoom;
         private float _roomStartTime;
+        private List<RunTelemetryPayload.RuneCountEntry> _lastKnownRunes = new();
 
         #region Lifecycle
 
@@ -43,6 +45,8 @@ namespace ArcaneRoulette.Telemetry
             EventBus.Subscribe<RoomClearEvent>(OnRoomClear);
             EventBus.Subscribe<DestructibleDestroyedEvent>(OnDestructibleDestroyed);
             EventBus.Subscribe<CurrencyChangedEvent>(OnCurrencyChanged);
+            EventBus.Subscribe<PassiveRoomClearEvent>(OnPassiveRoomClear);
+            EventBus.Subscribe<SpellUpdatedEvent>(OnSpellUpdated);
 
             // Catch runs that already initialized before TelemetrySystem was constructed
             if (GameStateManager.RunState != null)
@@ -57,7 +61,8 @@ namespace ArcaneRoulette.Telemetry
 
         public void BeginRun(VolatileRunState runState = null)
         {
-            if (!_config.enabled) return;
+            if (!_config.enabled) 
+                return;
 
             _ctx.IncrementRunNumber();
             _run = new RunTelemetryPayload
@@ -70,7 +75,9 @@ namespace ArcaneRoulette.Telemetry
                 floorReached = runState != null && runState.CurrentFloor > 0 ? runState.CurrentFloor : 1,
                 outcome = "abandoned"
             };
+            
             _activeRoom = null;
+            _lastKnownRunes = null;
             _runStartTime = Time.time;
         }
 
@@ -92,15 +99,17 @@ namespace ArcaneRoulette.Telemetry
         void OnEndRun(EndRunRequestEvent e)
         {
             if (!_config.enabled || _run == null) return;
+            
+            RecordLoadoutSnapshot("end_run");
 
             _run.durationSeconds = Time.time - _runStartTime;
             _run.endedAtUtc = DateTime.UtcNow.ToString("o");
             _run.metaprogressionLevel = _ctx.MetaLevel;
 
-            _activeRoom = null;
 
             var finished = _run;
             _run = null;
+            _activeRoom = null;
             _uploader.Enqueue(finished);
         }
 
@@ -117,6 +126,8 @@ namespace ArcaneRoulette.Telemetry
             EventBus.Unsubscribe<RoomClearEvent>(OnRoomClear);
             EventBus.Unsubscribe<DestructibleDestroyedEvent>(OnDestructibleDestroyed);
             EventBus.Unsubscribe<CurrencyChangedEvent>(OnCurrencyChanged);
+            EventBus.Unsubscribe<PassiveRoomClearEvent>(OnPassiveRoomClear);
+            EventBus.Unsubscribe<SpellUpdatedEvent>(OnSpellUpdated);
         }
 
         #endregion
@@ -187,12 +198,17 @@ namespace ArcaneRoulette.Telemetry
 
         private void OnRoomClear(RoomClearEvent e)
         {
-            if (_run == null || _activeRoom == null)
+            if (_run == null)
                 return;
-            
-            _activeRoom.durationSeconds = Time.time - _roomStartTime;
-            _run.roomsCleared.Add(_activeRoom);
-            _activeRoom = null;
+
+            if (_activeRoom != null)
+            {
+                _activeRoom.durationSeconds = Time.time - _roomStartTime;
+                _run.roomsCleared.Add(_activeRoom);
+                _activeRoom = null;
+            }
+
+            RecordLoadoutSnapshot("room_clear");
         }
 
         private void OnDestructibleDestroyed(DestructibleDestroyedEvent e)
@@ -220,6 +236,66 @@ namespace ArcaneRoulette.Telemetry
             {
                 _run.currencySpent += -e.Delta;
             }
+        }
+
+        private void OnPassiveRoomClear(PassiveRoomClearEvent e)
+        {
+            if (_run == null)
+                return;
+            
+            RecordLoadoutSnapshot("passive_room_clear");
+        }
+
+        private void OnSpellUpdated(SpellUpdatedEvent e)
+        {
+            if (_run == null)
+                return;
+            
+            _run.spellUpdates.Add(new RunTelemetryPayload.SpellUpdateEntry
+            {
+                floor = e.Floor,
+                slots = e.Slots
+            });
+
+            _lastKnownRunes = BuildRuneCounts(GameStateManager.RunState);
+        }
+
+        private void RecordLoadoutSnapshot(string trigger)
+        {
+            var runes = BuildRuneCounts(GameStateManager.RunState) ?? _lastKnownRunes;
+            if (runes == null) return;
+
+            _lastKnownRunes = runes;
+            _run.loadoutSnapshots.Add(new RunTelemetryPayload.LoadoutSnapshotEntry
+            {
+                trigger = trigger,
+                floor = _run.floorReached,
+                runes = runes
+            });
+        }
+
+        private static List<RunTelemetryPayload.RuneCountEntry> BuildRuneCounts(VolatileRunState runState)
+        {
+            if (runState == null) 
+                return null;
+
+            var list = new List<RunTelemetryPayload.RuneCountEntry>();
+            foreach (var kvp in runState.RuneInventory)
+            {
+                if (kvp.Key == null) 
+                    continue;
+
+                runState.RuneAllocated.TryGetValue(kvp.Key, out int allocated);
+                list.Add(new RunTelemetryPayload.RuneCountEntry
+                {
+                    runeId = kvp.Key.ID,
+                    runeName = kvp.Key.Name,
+                    owned = kvp.Value,
+                    allocated = allocated,
+                    available = runState.AvailableCount(kvp.Key)
+                });
+            }
+            return list;
         }
 
         #endregion
