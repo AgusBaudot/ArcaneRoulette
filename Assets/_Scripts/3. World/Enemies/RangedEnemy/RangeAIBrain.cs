@@ -44,6 +44,10 @@ namespace World
         private readonly List<TeleportZone> _zoneBuffer = new List<TeleportZone>();
         private TeleportZone _reservedZone;
         private float _reservationTimer;
+        
+        // Telemetry
+        private int _blockedHitsThisBlock;
+        private bool _blockTrackingActive;
 
         private bool IsCommitted => _isAttacking || _isBlocking || _isTeleporting;
 
@@ -88,12 +92,15 @@ namespace World
 
         public override void ResetComponent()
         {
+            ResolveBlockIfActive();
+
             base.ResetComponent();
             _isUncovering = false;
             _isAttacking = false;
             _isBlocking = false;
             _isTeleporting = false;
             _pendingFireIndex = -1;
+            _blockedHitsThisBlock = 0;
             ReleaseReservedZone();
             
             if (_health != null) _health.DamageMitigationMultiplier = 1.0f;
@@ -132,11 +139,11 @@ namespace World
 
             var root = new PrioritySelectorNode("Range Root");
 
-            //Spawn Gate
+            // Spawn Gate
             root.AddChild(new LeafNode("Spawning", 
                 new OneShotGateStrategy(BeginSpawning, () => RangeStats.SpawnDuration), priority: 40));
 
-            //Teleport
+            // Teleport
             var teleportSeq = new SequenceNode("Teleport", priority: 30);
             teleportSeq.AddChild(new LeafNode("CanTeleport", new ConditionNode(() => !IsCommitted && IsPlayerInSafeRange())));
             teleportSeq.AddChild(new LeafNode("TeleportInAnim", new TimedActionStrategy(BeginTeleportIn, () => RangeStats.TeleportAnimDuration)));
@@ -144,7 +151,7 @@ namespace World
             teleportSeq.AddChild(new LeafNode("TeleportOutAnim", new TimedActionStrategy(BeginTeleportOut, () => RangeStats.TeleportOutDuration)));
             root.AddChild(teleportSeq);
 
-            //Block
+            // Block
             var blockSeq = new SequenceNode("Block", priority: 20);
             blockSeq.AddChild(new LeafNode("CanBlock", new ConditionNode(() => !IsCommitted && AreProjectilesInSafeRange())));
             blockSeq.AddChild(new LeafNode("Cover", new TimedActionStrategy(BeginCover, () => RangeStats.BlockCoverDuration)));
@@ -153,7 +160,7 @@ namespace World
             blockSeq.AddChild(new LeafNode("EndUncover", new ActionNode(EndUncover)));
             root.AddChild(blockSeq);
 
-            //Attack
+            // Attack
             var attackSeq = new SequenceNode("Attack", priority: 10);
             attackSeq.AddChild(new LeafNode("CanAttack", new ConditionNode(() => IsInStableDistance(GetPlayer()) && IsInLos() && !IsCommitted)));
             
@@ -173,7 +180,7 @@ namespace World
             attackSeq.AddChild(new LeafNode("EndAttack", new ActionNode(EndAttack)));
             root.AddChild(attackSeq);
 
-            //Chase
+            // Chase
             root.AddChild(new LeafNode("Chase", new ActionNode(DoChase), priority: 0));
 
             tree.AddChild(root);
@@ -204,6 +211,8 @@ namespace World
             _isBlocking = true;
             SetState(AIState.Blocking);
             _agent.isStopped = true;
+            _blockedHitsThisBlock = 0;
+            _blockTrackingActive = true;
 
             OnCoverStarted?.Invoke(RangeStats.BlockCoverDuration);
 
@@ -218,7 +227,12 @@ namespace World
 
         public void OnBlockHit()
         {
-            if (_isBlocking && RangeStats.BlockHitSound != null)
+            if (!_isBlocking) 
+                return;
+            
+            _blockedHitsThisBlock++;
+
+            if (RangeStats.BlockHitSound != null)
                 EventBus.Publish(new AudioPlayRequest { Event = RangeStats.BlockHitSound, WorldPosition = transform.position });
         }
 
@@ -228,9 +242,21 @@ namespace World
             SetDamageMitigation(1.0f); 
 
             OnUncoverStarted?.Invoke(RangeStats.BlockUncoverDuration);
+            ResolveBlockIfActive();
 
             if (RangeStats.BlockEndSound != null)
                 EventBus.Publish(new AudioPlayRequest { Event = RangeStats.BlockEndSound, WorldPosition = transform.position });
+        }
+
+        private void ResolveBlockIfActive()
+        {
+            if (!_blockTrackingActive) return;
+            _blockTrackingActive = false;
+
+            EventBus.Publish(new RangedBlockResolvedEvent(
+                gameObject.GetInstanceID(),
+                _blockedHitsThisBlock,
+                _blockedHitsThisBlock > 0));
         }
 
         private void EndUncover()

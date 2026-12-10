@@ -93,6 +93,8 @@ namespace World
                 return;
 
             _hitThisSwing.Add(target);
+            if (target is PlayerHurtBox)
+                GetComponentInParent<MeleeAIBrain>()?.NotifyHitPlayer();
 
             var batch = new DamageBatch();
             batch.Deal(target, _damage, ElementType.Neutral);

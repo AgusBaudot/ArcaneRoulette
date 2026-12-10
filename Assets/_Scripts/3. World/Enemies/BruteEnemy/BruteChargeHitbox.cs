@@ -11,7 +11,7 @@ namespace World
         private BoxCollider _col;
         private BruteEnemyStats _stats;
         private ElementType _element;
-        private Action<float> _onInterrupted;
+        private Action<float, BruteAIBrain.ChargeStopReason> _onInterrupted;
 
         private void Awake()
         {
@@ -20,7 +20,7 @@ namespace World
             Deactivate();
         }
 
-        public void Activate(BruteEnemyStats stats, ElementType element, Vector3 direction, Action<float> onInterrupted)
+        public void Activate(BruteEnemyStats stats, ElementType element, Vector3 direction, Action<float, BruteAIBrain.ChargeStopReason> onInterrupted)
         {
             _stats = stats;
             _element = element;
@@ -46,7 +46,7 @@ namespace World
                 if (player.IsShielding)
                 {
                     player.ForceDestroyActiveShield();
-                    _onInterrupted?.Invoke(_stats.StunDurationShield);
+                    _onInterrupted?.Invoke(_stats.StunDurationShield, BruteAIBrain.ChargeStopReason.Shield);
                     return;
                 }
                 
@@ -55,7 +55,7 @@ namespace World
                 batch.Deal(player.GetComponentInChildren<IDamageable>(), damage, _element);
                 batch.Commit(Helpers.Combat.PlayerDamage);
                 
-                _onInterrupted?.Invoke(_stats.StunDurationImpact);
+                _onInterrupted?.Invoke(_stats.StunDurationImpact, BruteAIBrain.ChargeStopReason.Player);
                 return;
             }
 
@@ -70,13 +70,13 @@ namespace World
                     totalStun += _stats.StunDurationBombBonus;
                 }
                 
-                _onInterrupted?.Invoke(totalStun);
+                _onInterrupted?.Invoke(totalStun, BruteAIBrain.ChargeStopReason.Obstacle);
                 return;
             }
 
             if (other.gameObject.layer == LayerMask.NameToLayer("Obstacle"))
             {
-                _onInterrupted?.Invoke(_stats.StunDurationImpact);
+                _onInterrupted?.Invoke(_stats.StunDurationImpact, BruteAIBrain.ChargeStopReason.Obstacle);
             }
         }
     }

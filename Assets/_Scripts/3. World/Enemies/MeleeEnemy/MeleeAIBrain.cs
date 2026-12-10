@@ -27,6 +27,10 @@ namespace World
         private bool _isStepping;
         private bool _isDashing;
         
+        // Telemetry
+        private bool _comboHitPlayer;
+        private bool _comboTrackingActive;
+        
         public event Action<float> OnSpawnStarted;
         public event Action<float> OnWindupStarted;
         public event Action<int, float> OnSwingStarted;
@@ -53,10 +57,13 @@ namespace World
 
         public override void ResetComponent()
         {
+            ResolveComboIfActive();
+
             base.ResetComponent();
             _isWindingUp = false;
             _isStepping = false;
             _isDashing = false;
+            _comboHitPlayer = false;
             
             SwarmManager.ReleaseSlot(gameObject.GetInstanceID());
             if (_hitbox != null)
@@ -200,6 +207,8 @@ namespace World
             SetState(AIState.Attack);
 
             _agent.isStopped = true;
+            _comboHitPlayer = false;
+            
             if (_agent.hasPath)
             {
                 _agent.ResetPath();
@@ -230,6 +239,11 @@ namespace World
 
         private void BeginSwing(int attackIndex)
         {
+            if (attackIndex == 0)
+            {
+                _comboTrackingActive = true;
+            }
+
             _isWindingUp = false;
             RedirectTowardPlayer();
             
@@ -290,8 +304,19 @@ namespace World
             _isWindingUp = false;
             _isStepping = false;
             _isDashing = false;
+
+            ResolveComboIfActive();
             
             OnRecomposing?.Invoke(MeleeStats.RecomposingDuration);
+        }
+
+        private void ResolveComboIfActive()
+        {
+            if (!_comboTrackingActive) return;
+            _comboTrackingActive = false;
+
+            EventBus.Publish(new MeleeComboResolvedEvent(gameObject.GetInstanceID(), _comboHitPlayer));
+            EventBus.Publish(new EnemyAttackResolvedEvent("Melee", _comboHitPlayer));
         }
 
         private void RedirectTowardPlayer()
@@ -310,5 +335,7 @@ namespace World
             _hitbox.Configure(damage, size, _lastAttackDirection, sweepAngle);
             _hitbox.Activate(duration);
         }
+
+        public void NotifyHitPlayer() => _comboHitPlayer = true;
     }
 }

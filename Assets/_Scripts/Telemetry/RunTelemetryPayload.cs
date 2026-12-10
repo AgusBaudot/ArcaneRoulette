@@ -62,6 +62,15 @@ namespace ArcaneRoulette.Telemetry
         public int healerHealTicks;
         public float healerAttemptedHeal;
         public float healerActualHeal;
+        public int meleeCombosTotal;
+        public int meleeCombosHit;
+        public int rangedBlocksTotal;
+        public int rangedBlocksSuccessful;
+        public int rangedProjectilesBlocked;
+        public int bruteChargesTotal;
+        public int bruteChargesHitPlayer;
+        public int bruteChargesBlockedByShield;
+        public int bruteChargesHitObstacle;
 
         #endregion
         
@@ -123,6 +132,8 @@ namespace ArcaneRoulette.Telemetry
             public int spawned;
             public int killed;
             public float totalTimeToKillSeconds;
+            public int attacksTotal;
+            public int attacksHit;
         }
 
         #endregion

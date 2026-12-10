@@ -62,6 +62,9 @@ namespace World
         private bool _defenseTargetPinned;
         private bool _isOnGuardLine;
         private float _nextDefenseSearchTime;
+        
+        // Telemetry
+        public enum ChargeStopReason { Obstacle, Player, Shield }
 
         private void OnEnable() => UpdateManager.Instance.Register(this);
         private void OnDisable()
@@ -381,11 +384,18 @@ namespace World
             if (_thrustHitbox != null) _thrustHitbox.Deactivate();
         }
 
-        private void OnChargeInterrupted(float stunDuration)
+        private void OnChargeInterrupted(float stunDuration, ChargeStopReason reason = ChargeStopReason.Obstacle)
         {
             _isCharging = false;
             _isChargeWindingUp = false;
             if (_chargeHitbox != null) _chargeHitbox.Deactivate();
+            
+            EventBus.Publish(new BruteChargeResolvedEvent(
+                gameObject.GetInstanceID(),
+                hitPlayer: reason == ChargeStopReason.Player,
+                blockedByShield: reason == ChargeStopReason.Shield,
+                hitObstacle: reason == ChargeStopReason.Obstacle));
+            EventBus.Publish(new EnemyAttackResolvedEvent("Brute", reason == ChargeStopReason.Player));
 
             if (BruteStats.ChargeCrashVFX != null)
             {
@@ -407,10 +417,19 @@ namespace World
             StopAgent();
             if (_chargeHitbox != null) _chargeHitbox.Deactivate();
             _chargeCooldownTimer = BruteStats.ChargeCooldown;
+            
+            EventBus.Publish(new BruteChargeResolvedEvent(gameObject.GetInstanceID(), false, false, false));
+            EventBus.Publish(new EnemyAttackResolvedEvent("Brute", false));
         }
         
         public override void ResetComponent()
         {
+            if (_isCharging)
+            {
+                EventBus.Publish(new BruteChargeResolvedEvent(gameObject.GetInstanceID(), false, false, false));
+                EventBus.Publish(new EnemyAttackResolvedEvent("Brute", false));
+            }
+
             base.ResetComponent();
             _isCharging = false;
             _isChargeWindingUp = false;

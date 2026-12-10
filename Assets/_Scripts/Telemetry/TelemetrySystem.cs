@@ -51,6 +51,10 @@ namespace ArcaneRoulette.Telemetry
             EventBus.Subscribe<EnemyActivatedEvent>(OnEnemyActivated);
             EventBus.Subscribe<EnemyDeathEvent>(OnEnemyDeath);
             EventBus.Subscribe<HealerHealTickEvent>(OnHealerHealTick);
+            EventBus.Subscribe<EnemyAttackResolvedEvent>(OnEnemyAttackResolved);
+            EventBus.Subscribe<MeleeComboResolvedEvent>(OnMeleeComboResolved);
+            EventBus.Subscribe<RangedBlockResolvedEvent>(OnRangedBlockResolved);
+            EventBus.Subscribe<BruteChargeResolvedEvent>(OnBruteChargeResolved);
 
             // Catch runs that already initialized before TelemetrySystem was constructed
             if (GameStateManager.RunState != null)
@@ -137,6 +141,10 @@ namespace ArcaneRoulette.Telemetry
             EventBus.Unsubscribe<EnemyActivatedEvent>(OnEnemyActivated);
             EventBus.Unsubscribe<EnemyDeathEvent>(OnEnemyDeath);
             EventBus.Unsubscribe<HealerHealTickEvent>(OnHealerHealTick);
+            EventBus.Unsubscribe<EnemyAttackResolvedEvent>(OnEnemyAttackResolved);
+            EventBus.Unsubscribe<MeleeComboResolvedEvent>(OnMeleeComboResolved);
+            EventBus.Unsubscribe<RangedBlockResolvedEvent>(OnRangedBlockResolved);
+            EventBus.Unsubscribe<BruteChargeResolvedEvent>(OnBruteChargeResolved);
         }
 
         #endregion
@@ -350,6 +358,38 @@ namespace ArcaneRoulette.Telemetry
             var entry = new RunTelemetryPayload.EnemyTypeStatsEntry { enemyType = enemyType };
             _run.enemyStats.Add(entry);
             return entry;
+        }
+        
+        private void OnEnemyAttackResolved(EnemyAttackResolvedEvent e)
+        {
+            if (_run == null) return;
+            var stats = GetOrCreateEnemyStats(e.EnemyType);
+            stats.attacksTotal++;
+            if (e.HitPlayer) stats.attacksHit++;
+        }
+
+        private void OnMeleeComboResolved(MeleeComboResolvedEvent e)
+        {
+            if (_run == null) return;
+            _run.meleeCombosTotal++;
+            if (e.HitPlayer) _run.meleeCombosHit++;
+        }
+
+        private void OnRangedBlockResolved(RangedBlockResolvedEvent e)
+        {
+            if (_run == null) return;
+            _run.rangedBlocksTotal++;
+            if (e.BlockedAny) _run.rangedBlocksSuccessful++;
+            _run.rangedProjectilesBlocked += e.ProjectilesBlocked;
+        }
+
+        private void OnBruteChargeResolved(BruteChargeResolvedEvent e)
+        {
+            if (_run == null) return;
+            _run.bruteChargesTotal++;
+            if (e.HitPlayer) _run.bruteChargesHitPlayer++;
+            if (e.BlockedByShield) _run.bruteChargesBlockedByShield++;
+            if (e.HitObstacle) _run.bruteChargesHitObstacle++;
         }
 
         #endregion
