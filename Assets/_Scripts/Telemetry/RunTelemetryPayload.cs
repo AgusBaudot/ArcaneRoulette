@@ -56,6 +56,12 @@ namespace ArcaneRoulette.Telemetry
 
         #endregion
 
+        #region Shop
+
+        public List<ShopVisitEntry> shopVisits = new();
+
+        #endregion
+
         #region Enemies
 
         public List<EnemyTypeStatsEntry> enemyStats = new();
@@ -134,6 +140,17 @@ namespace ArcaneRoulette.Telemetry
             public float totalTimeToKillSeconds;
             public int attacksTotal;
             public int attacksHit;
+        }
+
+        [Serializable]
+        public sealed class ShopVisitEntry
+        {
+            public int floor;
+            public int roomIndex;
+            public int entryCrystalBalance;
+            public int purchaseCount;
+            public bool madePurchase;
+            public int rerollCount;
         }
 
         #endregion

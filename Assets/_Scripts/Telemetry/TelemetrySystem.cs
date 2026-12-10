@@ -55,6 +55,9 @@ namespace ArcaneRoulette.Telemetry
             EventBus.Subscribe<MeleeComboResolvedEvent>(OnMeleeComboResolved);
             EventBus.Subscribe<RangedBlockResolvedEvent>(OnRangedBlockResolved);
             EventBus.Subscribe<BruteChargeResolvedEvent>(OnBruteChargeResolved);
+            EventBus.Subscribe<ShopRoomEnteredEvent>(OnShopRoomEntered);
+            EventBus.Subscribe<ShopPurchaseEvent>(OnShopPurchase);
+            EventBus.Subscribe<ShopRerollEvent>(OnShopReroll);
 
             // Catch runs that already initialized before TelemetrySystem was constructed
             if (GameStateManager.RunState != null)
@@ -145,6 +148,9 @@ namespace ArcaneRoulette.Telemetry
             EventBus.Unsubscribe<MeleeComboResolvedEvent>(OnMeleeComboResolved);
             EventBus.Unsubscribe<RangedBlockResolvedEvent>(OnRangedBlockResolved);
             EventBus.Unsubscribe<BruteChargeResolvedEvent>(OnBruteChargeResolved);
+            EventBus.Unsubscribe<ShopRoomEnteredEvent>(OnShopRoomEntered);
+            EventBus.Unsubscribe<ShopPurchaseEvent>(OnShopPurchase);
+            EventBus.Unsubscribe<ShopRerollEvent>(OnShopReroll);
         }
 
         #endregion
@@ -390,6 +396,45 @@ namespace ArcaneRoulette.Telemetry
             if (e.HitPlayer) _run.bruteChargesHitPlayer++;
             if (e.BlockedByShield) _run.bruteChargesBlockedByShield++;
             if (e.HitObstacle) _run.bruteChargesHitObstacle++;
+        }
+        
+        private void OnShopRoomEntered(ShopRoomEnteredEvent e)
+        {
+            if (_run == null) return;
+            GetOrCreateShopVisit(e.RoomIndex, e.CrystalBalance);
+        }
+
+        private void OnShopPurchase(ShopPurchaseEvent e)
+        {
+            if (_run == null) return;
+            var visit = GetOrCreateShopVisit(e.RoomIndex, 0);
+            visit.purchaseCount++;
+            visit.madePurchase = true;
+        }
+
+        private void OnShopReroll(ShopRerollEvent e)
+        {
+            if (_run == null) return;
+            GetOrCreateShopVisit(e.RoomIndex, 0).rerollCount++;
+        }
+
+        private RunTelemetryPayload.ShopVisitEntry GetOrCreateShopVisit(int roomIndex, int entryBalance)
+        {
+            for (int i = 0; i < _run.shopVisits.Count; i++)
+            {
+                var v = _run.shopVisits[i];
+                if (v.floor == _run.floorReached && v.roomIndex == roomIndex)
+                    return v;
+            }
+
+            var entry = new RunTelemetryPayload.ShopVisitEntry
+            {
+                floor = _run.floorReached,
+                roomIndex = roomIndex,
+                entryCrystalBalance = entryBalance
+            };
+            _run.shopVisits.Add(entry);
+            return entry;
         }
 
         #endregion

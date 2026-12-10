@@ -66,6 +66,12 @@ namespace World
             EventBus.Subscribe<RoomRewardResolvedEvent>(HandleChestOpened);
 
             EventBus.Publish(new PlayerEnteredRoomEvent(_index));
+            
+            if (_roomType == RoomType.Shop)
+            {
+                int balance = GameStateManager.RunState != null ? GameStateManager.RunState.Currency : 0;
+                EventBus.Publish(new ShopRoomEnteredEvent(_index, balance));
+            }
 
             if (!_cleared)
             {

@@ -166,6 +166,7 @@ namespace UI
                 }
 
                 slotUI.MarkSold();
+                EventBus.Publish(new ShopPurchaseEvent(GameStateManager.RunState.CurrentRoomIndex));
                 TooltipSystem.Instance?.Hide();
             }
             else
@@ -182,6 +183,7 @@ namespace UI
 
                 _currentShop.GenerateStock(true);
                 RefreshDisplay();
+                EventBus.Publish(new ShopRerollEvent(GameStateManager.RunState.CurrentRoomIndex));
             }
         }
         
