@@ -141,8 +141,6 @@ namespace World
                 _rb.angularVelocity = Vector3.zero;
             }
             IsBeingHealed = false;
-            
-            EventBus.Publish(new EnemyActivatedEvent(gameObject.GetInstanceID(), Type.ToString()));
         }
 
         public void BindToNavMesh()

@@ -44,8 +44,10 @@ namespace World
                         
                         // 3. Keep inactive so they don't flash on screen during instantiation
                         obj.SetActive(false);
-
-                        return obj.GetComponent<EnemyController>();
+                        
+                        var controller = obj.GetComponent<EnemyController>();
+                        controller.Type = poolConfig._id;
+                        return controller;
                     },
                     actionOnGet: obj => 
                     { 
@@ -104,12 +106,13 @@ namespace World
                 Debug.LogError($"PoolEnemy: pooled object for {enemyType} has no EnemyController component.");
                 return null;
             }
+            
+            entity.Type = enemyType;
+            entity.transform.position = position;
+            entity.gameObject.SetActive(true);
+            entity.OnSpawn();
 
-            entity.transform.position = position; 
-            
-            entity.gameObject.SetActive(true);    
-            
-            entity.OnSpawn();                     
+            EventBus.Publish(new EnemyActivatedEvent(entity.gameObject.GetInstanceID(), enemyType.ToString()));
 
             return entity;
         }
